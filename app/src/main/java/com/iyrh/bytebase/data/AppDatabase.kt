@@ -24,7 +24,7 @@ import com.iyrh.bytebase.data.local.entities.Categoria
         Materia::class,
         Categoria::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -117,6 +117,16 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        // Agrega un índice único para evitar correos duplicados
+        private val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""
+                    CREATE UNIQUE INDEX IF NOT EXISTS index_usuarios_correo
+                    ON usuarios(correo)
+                """)
+            }
+        }
+
         fun obtenerBaseDatos(context: Context): AppDatabase {
 
             return INSTANCE ?: synchronized(this) {
@@ -126,7 +136,11 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "bytebase_database"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                    .addMigrations(
+                        MIGRATION_1_2,
+                        MIGRATION_2_3,
+                        MIGRATION_3_4
+                    )
                     .build()
 
                 INSTANCE = instancia

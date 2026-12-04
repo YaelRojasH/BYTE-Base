@@ -1,4 +1,3 @@
-
 package com.iyrh.bytebase
 
 import android.util.Patterns
@@ -256,6 +255,10 @@ private fun FormularioRegistro(
     volverLogin: () -> Unit,
     registrar: () -> Unit
 ) {
+    var mostrarAvisoPrivacidad by rememberSaveable { mutableStateOf(false) }
+    var mostrarTerminos by rememberSaveable { mutableStateOf(false) }
+    var aceptaTerminos by rememberSaveable { mutableStateOf(false) }
+
     Column(
         modifier = modifier.padding(vertical = 24.dp)
     ) {
@@ -325,11 +328,29 @@ private fun FormularioRegistro(
             )
         }
 
-        Spacer(modifier = Modifier.height(22.dp))
+        Spacer(modifier = Modifier.height(18.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Checkbox(
+                checked = aceptaTerminos,
+                onCheckedChange = { aceptaTerminos = it },
+                enabled = !registrando
+            )
+            Text(
+                text = "Acepto los términos y condiciones de BYTE Base.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
 
         Button(
             onClick = registrar,
-            enabled = !registrando,
+            enabled = !registrando && aceptaTerminos,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(56.dp),
@@ -362,7 +383,37 @@ private fun FormularioRegistro(
             )
         }
 
-        Spacer(modifier = Modifier.height(18.dp))
+        Spacer(modifier = Modifier.height(10.dp))
+
+        Text(
+            text = "Debes aceptar los términos y condiciones para poder crear tu cuenta.",
+            modifier = Modifier.fillMaxWidth(),
+            textAlign = TextAlign.Center,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontSize = 12.sp
+        )
+
+        TextButton(
+            onClick = { mostrarTerminos = true },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(
+                text = "Leer términos y condiciones",
+                fontWeight = FontWeight.Bold
+            )
+        }
+
+        TextButton(
+            onClick = { mostrarAvisoPrivacidad = true },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(
+                text = "Leer aviso de privacidad",
+                fontWeight = FontWeight.Bold
+            )
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
 
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -394,6 +445,113 @@ private fun FormularioRegistro(
             textAlign = TextAlign.Center,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             fontSize = 12.sp
+        )
+    }
+
+    if (mostrarTerminos) {
+        AlertDialog(
+            onDismissRequest = { mostrarTerminos = false },
+            title = {
+                Text("Términos y condiciones", fontWeight = FontWeight.Bold)
+            },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .heightIn(max = 420.dp)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    Text(
+                        text = """
+TÉRMINOS Y CONDICIONES DE BYTE BASE
+
+Última actualización: [COMPLETAR ANTES DE PUBLICAR]
+
+1. Aceptación
+Al crear una cuenta y utilizar BYTE Base, aceptas estos términos y condiciones. Si no estás de acuerdo, no debes crear una cuenta ni utilizar la aplicación.
+
+2. Uso de la aplicación
+BYTE Base es una aplicación con fines educativos que permite organizar y consultar recursos de aprendizaje. Te comprometes a utilizarla de forma responsable y únicamente para fines lícitos.
+
+3. Cuenta de usuario
+Debes proporcionar información correcta al registrarte y mantener la confidencialidad de tus credenciales. Eres responsable de la actividad realizada desde tu cuenta y debes avisar si detectas un uso no autorizado.
+
+4. Publicación de recursos
+Solo debes publicar materiales que tengas derecho a compartir. No publiques contenido ilegal, engañoso, ofensivo, que infrinja derechos de autor o que afecte los derechos de otras personas. Debes procurar que los recursos sean adecuados para fines educativos.
+
+5. Propiedad intelectual
+Los materiales publicados pertenecen a sus respectivos autores. El uso de BYTE Base no te transfiere derechos sobre esos materiales. Al publicar un recurso, declaras que tienes autorización para compartirlo.
+
+6. Uso no permitido
+No debes utilizar la aplicación para distribuir archivos maliciosos, intentar acceder sin autorización a información ajena, dañar el funcionamiento de la aplicación ni realizar actividades contrarias a la ley.
+
+7. Disponibilidad y cambios
+La aplicación puede recibir actualizaciones, cambios o interrupciones por mantenimiento. Estos términos pueden modificarse cuando sea necesario; la versión vigente deberá estar disponible para su consulta.
+
+8. Eliminación de cuenta
+Puedes solicitar la eliminación de tu cuenta desde Perfil > Eliminar cuenta. La eliminación borra los datos de usuario y los recursos asociados que la aplicación tenga almacenados localmente, conforme al funcionamiento de la versión instalada.
+
+9. Contacto
+Para dudas sobre estos términos, escribe a yen863008@gmail.com.
+
+Al marcar la casilla de aceptación durante el registro, confirmas que leíste y aceptas estos términos y condiciones.
+                        """.trimIndent(),
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { mostrarTerminos = false }) {
+                    Text("Cerrar")
+                }
+            }
+        )
+    }
+
+    if (mostrarAvisoPrivacidad) {
+        AlertDialog(
+            onDismissRequest = { mostrarAvisoPrivacidad = false },
+            title = {
+                Text("Aviso de privacidad", fontWeight = FontWeight.Bold)
+            },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .heightIn(max = 420.dp)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    Text(
+                        text = """
+BYTE Base es una aplicación educativa para consultar y organizar recursos de aprendizaje.
+
+Datos que se utilizan:
+• Nombre y correo electrónico.
+• Datos de autenticación (contraseña protegida mediante hash y salt).
+• Fotografía de perfil, si decides agregar una.
+• Información de los recursos que publiques y los archivos PDF correspondientes.
+
+Almacenamiento:
+La información se guarda localmente en el dispositivo mediante Room/SQLite. Los archivos PDF se almacenan en el espacio privado de la aplicación. La versión actual no cuenta con sincronización propia entre dispositivos.
+
+Finalidad:
+Los datos se utilizan para crear y administrar tu cuenta, permitir el acceso a la aplicación y organizar los recursos educativos.
+
+Eliminación:
+Puedes eliminar tu cuenta desde Perfil > Eliminar cuenta. Esta acción elimina el registro del usuario, sus recursos asociados y los archivos PDF guardados por la aplicación.
+
+Contacto:
+Para dudas sobre privacidad, escribe a hazjm768@gmail.com.
+
+Última actualización: 30/11/2026
+                        """.trimIndent(),
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { mostrarAvisoPrivacidad = false }) {
+                    Text("Entendido")
+                }
+            }
         )
     }
 }

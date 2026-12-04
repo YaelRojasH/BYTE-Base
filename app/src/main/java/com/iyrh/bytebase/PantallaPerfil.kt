@@ -59,6 +59,7 @@ fun PantallaPerfil(
     var mostrarDialogoEliminar by remember { mutableStateOf(false) }
     var eliminandoCuenta by remember { mutableStateOf(false) }
     var errorEliminarCuenta by remember { mutableStateOf("") }
+    var mostrarAvisoPrivacidad by remember { mutableStateOf(false) }
 
     // Eliminar la cuenta y los archivos asociados
     fun eliminarCuenta() {
@@ -601,7 +602,54 @@ fun PantallaPerfil(
             }
 
             Spacer(modifier = Modifier.height(15.dp))
+
+            // AVISO DE PRIVACIDAD
+            TextButton(
+                onClick = { mostrarAvisoPrivacidad = true },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Aviso de privacidad")
+            }
         }
+    }
+
+    // VENTANA PARA CONSULTAR EL AVISO DE PRIVACIDAD
+    if (mostrarAvisoPrivacidad) {
+        AlertDialog(
+            onDismissRequest = { mostrarAvisoPrivacidad = false },
+            title = {
+                Text("Aviso de privacidad – BYTE Base")
+            },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .heightIn(max = 420.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text("BYTE Base es una aplicación educativa que permite registrar usuarios y administrar recursos de aprendizaje.")
+
+                    Text("Información que se almacena", fontWeight = FontWeight.Bold)
+                    Text("La aplicación puede guardar tu nombre, correo electrónico, datos de autenticación protegidos mediante hash y salt, fotografía de perfil si agregas una, y datos de los recursos que registres, como título, descripción, materia, categoría y archivo PDF.")
+
+                    Text("Uso y almacenamiento", fontWeight = FontWeight.Bold)
+                    Text("La información se utiliza para permitir el inicio de sesión, administrar tu perfil y gestionar tus recursos. De acuerdo con la versión actual, los datos se almacenan localmente en el dispositivo mediante Room (SQLite) y los archivos PDF se guardan en el almacenamiento privado de la aplicación. La aplicación no cuenta actualmente con sincronización propia mediante un servidor.")
+
+                    Text("Eliminación de información", fontWeight = FontWeight.Bold)
+                    Text("Puedes eliminar tu cuenta desde Perfil > Eliminar cuenta. Esta acción elimina el registro del usuario, sus recursos asociados y los archivos PDF correspondientes guardados por la aplicación.")
+
+                    Text("Contacto", fontWeight = FontWeight.Bold)
+                    Text("Si tienes preguntas sobre este aviso o el manejo de tus datos, escribe a: yen863008@gmail.com")
+
+                    Text("Este aviso debe actualizarse si cambia la forma en que BYTE Base recopila, utiliza o almacena información. Fecha de actualización: [COMPLETAR ANTES DE PUBLICAR].", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { mostrarAvisoPrivacidad = false }) {
+                    Text("Cerrar")
+                }
+            }
+        )
     }
 
     // VENTANA PARA EDITAR EL NOMBRE

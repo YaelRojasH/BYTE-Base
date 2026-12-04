@@ -1,6 +1,7 @@
 
 package com.iyrh.bytebase.data.repository
 
+import android.content.Context
 import com.iyrh.bytebase.data.local.dao.RecursoDao
 import com.iyrh.bytebase.data.local.dao.MateriaDao
 import com.iyrh.bytebase.data.local.dao.CategoriaDao
@@ -8,11 +9,13 @@ import com.iyrh.bytebase.data.local.entities.Recurso
 import com.iyrh.bytebase.data.local.entities.Materia
 import com.iyrh.bytebase.data.local.entities.Categoria
 import kotlinx.coroutines.flow.Flow
+import java.io.File
 
 class RecursoRepository(
     private val recursoDao: RecursoDao,
     private val materiaDao: MateriaDao,
-    private val categoriaDao: CategoriaDao
+    private val categoriaDao: CategoriaDao,
+    private val context: Context
 ) {
 
     // CREATE: Registrar un recurso
@@ -55,9 +58,51 @@ class RecursoRepository(
         recursoDao.actualizarRecurso(recurso)
     }
 
-    // DELETE: Eliminar un recurso
-    suspend fun eliminarRecurso(id: Int) {
-        recursoDao.eliminarRecurso(id)
+    // DELETE: Eliminar un recurso y su archivo PDF
+    suspend fun eliminarRecurso(id: Int, usuarioId: Int) {
+
+        // Buscar el recurso
+        val recurso = recursoDao.buscarPorId(id)
+            ?: throw IllegalArgumentException("El recurso no existe.")
+
+        // Comprobar que pertenece al usuario actual
+        if (recurso.usuarioId != usuarioId) {
+            throw SecurityException(
+                "No tienes permiso para eliminar este recurso."
+            )
+        }
+
+        // Obtener las rutas del almacenamiento privado
+        val directorioPrivado = context.filesDir.canonicalFile
+        val archivo = File(recurso.uriArchivo).canonicalFile
+
+        // Comprobar que el archivo está directamente dentro de filesDir
+        val perteneceAlDirectorio =
+            archivo.parentFile == directorioPrivado
+
+        if (!perteneceAlDirectorio || !archivo.isFile) {
+            throw SecurityException(
+                "La ubicación del archivo no es válida."
+            )
+        }
+
+        // Eliminar el archivo PDF
+        val eliminado = archivo.delete()
+
+        if (!eliminado) {
+            throw IllegalStateException(
+                "No se pudo eliminar el archivo PDF."
+            )
+        }
+
+        // Eliminar el registro comprobando nuevamente el propietario
+        val filasEliminadas = recursoDao.eliminarRecurso(id, usuarioId)
+
+        if (filasEliminadas == 0) {
+            throw IllegalStateException(
+                "No se pudo eliminar el registro del recurso."
+            )
+        }
     }
 
     // READ: Observar materias

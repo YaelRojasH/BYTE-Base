@@ -1,6 +1,6 @@
-
 package com.iyrh.bytebase.data.repository
 
+import android.database.sqlite.SQLiteConstraintException
 import com.iyrh.bytebase.data.local.dao.UsuarioDao
 import com.iyrh.bytebase.data.local.entities.Usuario
 import com.iyrh.bytebase.security.PasswordHasher
@@ -17,7 +17,18 @@ class UsuarioRepository(
         contrasena: String
     ): Boolean {
 
-        val usuarioExistente = usuarioDao.buscarPorCorreo(correo)
+        val nombreLimpio = nombre.trim()
+        val correoLimpio = correo.trim().lowercase()
+
+        if (nombreLimpio.isBlank() ||
+            correoLimpio.isBlank() ||
+            contrasena.isBlank()
+        ) {
+            return false
+        }
+
+        val usuarioExistente =
+            usuarioDao.buscarPorCorreo(correoLimpio)
 
         if (usuarioExistente != null) {
             return false
@@ -27,15 +38,18 @@ class UsuarioRepository(
         val hash = PasswordHasher.generarHash(contrasena, salt)
 
         val usuario = Usuario(
-            nombre = nombre,
-            correo = correo,
+            nombre = nombreLimpio,
+            correo = correoLimpio,
             contrasenaHash = hash,
             contrasenaSalt = salt
         )
 
-        usuarioDao.registrarUsuario(usuario)
-
-        return true
+        return try {
+            usuarioDao.registrarUsuario(usuario)
+            true
+        } catch (e: SQLiteConstraintException) {
+            false
+        }
     }
 
     // READ: Iniciar sesión
@@ -44,7 +58,13 @@ class UsuarioRepository(
         contrasena: String
     ): Usuario? {
 
-        val usuario = usuarioDao.buscarPorCorreo(correo)
+        val correoLimpio = correo.trim().lowercase()
+
+        if (correoLimpio.isBlank() || contrasena.isBlank()) {
+            return null
+        }
+
+        val usuario = usuarioDao.buscarPorCorreo(correoLimpio)
             ?: return null
 
         val contrasenaCorrecta = PasswordHasher.verificarContrasena(

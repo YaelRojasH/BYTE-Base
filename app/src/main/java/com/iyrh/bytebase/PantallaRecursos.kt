@@ -8,73 +8,49 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Search
-
 import androidx.compose.material3.*
-
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.platform.LocalContext
-
 import com.iyrh.bytebase.data.local.entities.Recurso
-import com.iyrh.bytebase.data.local.entities.Materia
-import com.iyrh.bytebase.data.local.entities.Categoria
 import com.iyrh.bytebase.data.repository.RecursoRepository
+import kotlinx.coroutines.launch
 
 @Composable
 fun PantallaRecursos(
     repositorio: RecursoRepository,
+    usuarioId: Int,
     volverInicio: () -> Unit
 ) {
-    // ESTADOS DE BÚSQUEDA Y FILTRO
     var busqueda by rememberSaveable { mutableStateOf("") }
     var materiaFiltro by rememberSaveable { mutableStateOf<Int?>(null) }
 
-    // OBSERVAR RECURSOS EN TIEMPO REAL
     val flujoRecursos = remember(repositorio, busqueda) {
         repositorio.buscarRecursos(busqueda.trim())
     }
 
-    val recursos by flujoRecursos.collectAsState(
-        initial = emptyList()
-    )
+    val recursos by flujoRecursos.collectAsState(initial = emptyList())
 
-    // OBSERVAR MATERIAS
-    val flujoMaterias = remember(repositorio) {
-        repositorio.observarMaterias()
-    }
+    val materias by repositorio.observarMaterias()
+        .collectAsState(initial = emptyList())
 
-    val materias by flujoMaterias.collectAsState(
-        initial = emptyList()
-    )
+    val categorias by repositorio.observarCategorias()
+        .collectAsState(initial = emptyList())
 
-    // OBSERVAR CATEGORÍAS
-    val flujoCategorias = remember(repositorio) {
-        repositorio.observarCategorias()
-    }
-
-    val categorias by flujoCategorias.collectAsState(
-        initial = emptyList()
-    )
-
-    // APLICAR FILTRO POR MATERIA
     val recursosFiltrados = remember(recursos, materiaFiltro) {
-        if (materiaFiltro == null) {
-            recursos
-        } else {
-            recursos.filter { it.materiaId == materiaFiltro }
-        }
+        if (materiaFiltro == null) recursos
+        else recursos.filter { it.materiaId == materiaFiltro }
     }
 
     val colorPrimario = MaterialTheme.colorScheme.primary
@@ -86,8 +62,6 @@ fun PantallaRecursos(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-
-        // ENCABEZADO
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -148,10 +122,8 @@ fun PantallaRecursos(
                 .fillMaxSize()
                 .padding(horizontal = 18.dp)
         ) {
-
             Spacer(modifier = Modifier.height(18.dp))
 
-            // RESUMEN
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(18.dp),
@@ -208,7 +180,6 @@ fun PantallaRecursos(
 
             Spacer(modifier = Modifier.height(20.dp))
 
-            // BUSCADOR
             Text(
                 text = "¿Qué estás buscando?",
                 fontWeight = FontWeight.Bold,
@@ -245,7 +216,6 @@ fun PantallaRecursos(
 
             Spacer(modifier = Modifier.height(18.dp))
 
-            // FILTROS POR MATERIA
             Text(
                 text = "Explorar por materia",
                 fontWeight = FontWeight.Bold,
@@ -281,7 +251,6 @@ fun PantallaRecursos(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // TÍTULO DE LA LISTA
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -303,7 +272,6 @@ fun PantallaRecursos(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            // CONTENIDO
             if (recursosFiltrados.isEmpty()) {
                 Box(
                     modifier = Modifier
@@ -370,13 +338,15 @@ fun PantallaRecursos(
                         TarjetaRecurso(
                             recurso = recurso,
                             materia = materia?.nombre ?: "Sin materia",
-                            categoria = categoria?.nombre ?: "Sin categoría"
+                            categoria = categoria?.nombre ?: "Sin categoría",
+                            repositorio = repositorio,
+                            usuarioId = usuarioId,
+                            puedeEliminar = recurso.usuarioId == usuarioId
                         )
                     }
                 }
             }
 
-            // BOTÓN REGRESAR
             OutlinedButton(
                 onClick = volverInicio,
                 modifier = Modifier
@@ -405,9 +375,25 @@ fun PantallaRecursos(
 fun TarjetaRecurso(
     recurso: Recurso,
     materia: String,
-    categoria: String
+    categoria: String,
+    repositorio: RecursoRepository,
+    usuarioId: Int,
+    puedeEliminar: Boolean
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    var mostrarConfirmacion by remember {
+        mutableStateOf(false)
+    }
+
+    var eliminando by remember {
+        mutableStateOf(false)
+    }
+
+    var mensajeError by remember {
+        mutableStateOf<String?>(null)
+    }
 
     Card(
         modifier = Modifier
@@ -415,25 +401,21 @@ fun TarjetaRecurso(
             .padding(vertical = 6.dp),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
-            containerColor = Color.White
+            containerColor = MaterialTheme.colorScheme.surface
         ),
-        elevation = CardDefaults.cardElevation(
-            defaultElevation = 3.dp
-        )
+        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-
-            // ICONO Y TÍTULO
             Row(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
                     imageVector = Icons.Default.Description,
                     contentDescription = "Archivo PDF",
-                    tint = Color(0xFF1A73E8),
+                    tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(35.dp)
                 )
 
@@ -451,21 +433,19 @@ fun TarjetaRecurso(
                     Text(
                         text = recurso.nombreArchivo,
                         style = MaterialTheme.typography.bodySmall,
-                        color = Color.Gray
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
 
-            HorizontalDivider(color = Color.LightGray)
+            HorizontalDivider()
 
-            // DESCRIPCIÓN
             Text(
                 text = recurso.descripcion,
                 style = MaterialTheme.typography.bodyMedium,
-                color = Color.DarkGray
+                color = MaterialTheme.colorScheme.onSurface
             )
 
-            // MATERIA Y CATEGORÍA
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -473,27 +453,127 @@ fun TarjetaRecurso(
                 EtiquetaRecurso(texto = categoria)
             }
 
-            // BOTÓN PARA ABRIR PDF
-            Button(
-                onClick = {
-                    abrirPDF(context, recurso.uriArchivo)
-                },
+            Row(
                 modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Color(0xFF1A73E8)
-                ),
-                shape = RoundedCornerShape(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Icon(
-                    imageVector = Icons.Default.Description,
-                    contentDescription = null
-                )
+                Button(
+                    onClick = {
+                        abrirPDF(context, recurso.uriArchivo)
+                    },
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Description,
+                        contentDescription = null
+                    )
 
-                Spacer(modifier = Modifier.width(8.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
 
-                Text("Ver PDF")
+                    Text("Ver PDF")
+                }
+
+                if (puedeEliminar) {
+                    OutlinedButton(
+                        onClick = {
+                            mostrarConfirmacion = true
+                        },
+                        modifier = Modifier.weight(1f),
+                        enabled = !eliminando,
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            contentColor = MaterialTheme.colorScheme.error
+                        )
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Delete,
+                            contentDescription = null
+                        )
+
+                        Spacer(modifier = Modifier.width(6.dp))
+
+                        Text("Eliminar")
+                    }
+                }
             }
         }
+    }
+
+    if (mostrarConfirmacion) {
+        AlertDialog(
+            onDismissRequest = {
+                if (!eliminando) mostrarConfirmacion = false
+            },
+            title = {
+                Text("Eliminar recurso")
+            },
+            text = {
+                Text(
+                    "¿Estás seguro de que deseas eliminar \"${recurso.titulo}\"? " +
+                            "También se eliminará su archivo PDF."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !eliminando,
+                    onClick = {
+                        scope.launch {
+                            eliminando = true
+                            mensajeError = null
+
+                            try {
+                                repositorio.eliminarRecurso(
+                                    recurso.id,
+                                    usuarioId
+                                )
+                                mostrarConfirmacion = false
+                            } catch (e: Exception) {
+                                mensajeError =
+                                    "No se pudo eliminar el recurso. Inténtalo nuevamente."
+                            } finally {
+                                eliminando = false
+                            }
+                        }
+                    }
+                ) {
+                    Text(if (eliminando) "Eliminando..." else "Eliminar")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    enabled = !eliminando,
+                    onClick = {
+                        mostrarConfirmacion = false
+                    }
+                ) {
+                    Text("Cancelar")
+                }
+            }
+        )
+    }
+
+    mensajeError?.let { mensaje ->
+        AlertDialog(
+            onDismissRequest = {
+                mensajeError = null
+            },
+            title = {
+                Text("No se pudo eliminar")
+            },
+            text = {
+                Text(mensaje)
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        mensajeError = null
+                    }
+                ) {
+                    Text("Aceptar")
+                }
+            }
+        )
     }
 }
 

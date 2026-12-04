@@ -20,9 +20,9 @@ interface RecursoDao {
     fun observarRecursos(): Flow<List<Recurso>>
 
     @Query("""
-    SELECT * FROM recursos
-    WHERE usuarioId = :usuarioId
-""")
+        SELECT * FROM recursos
+        WHERE usuarioId = :usuarioId
+    """)
     suspend fun obtenerRecursosDeUsuario(usuarioId: Int): List<Recurso>
 
     @Query("SELECT * FROM recursos WHERE id = :id")
@@ -54,7 +54,6 @@ interface RecursoDao {
         WHERE categoriaId = :categoriaId
         ORDER BY fechaPublicacion DESC
     """)
-
     fun observarPorCategoria(categoriaId: Int): Flow<List<Recurso>>
 
     // UPDATE
@@ -62,6 +61,9 @@ interface RecursoDao {
     suspend fun actualizarRecurso(recurso: Recurso)
 
     // DELETE
-    @Query("DELETE FROM recursos WHERE id = :id")
-    suspend fun eliminarRecurso(id: Int)
+    @Query("""
+        DELETE FROM recursos
+        WHERE id = :id AND usuarioId = :usuarioId
+    """)
+    suspend fun eliminarRecurso(id: Int, usuarioId: Int): Int
 }

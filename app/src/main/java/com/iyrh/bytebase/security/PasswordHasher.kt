@@ -18,7 +18,6 @@ object PasswordHasher {
 
         return Base64.encodeToString(salt, Base64.NO_WRAP)
     }
-
     fun generarHash(contrasena: String, salt: String): String {
         val saltBytes = Base64.decode(salt, Base64.NO_WRAP)
 
@@ -29,15 +28,18 @@ object PasswordHasher {
             LONGITUD_HASH
         )
 
-        val factory = SecretKeyFactory.getInstance(
-            "PBKDF2WithHmacSHA256"
-        )
+        return try {
+            val factory = SecretKeyFactory.getInstance(
+                "PBKDF2WithHmacSHA256"
+            )
 
-        val hash = factory.generateSecret(especificacion).encoded
+            val hash = factory.generateSecret(especificacion).encoded
 
-        especificacion.clearPassword()
+            Base64.encodeToString(hash, Base64.NO_WRAP)
 
-        return Base64.encodeToString(hash, Base64.NO_WRAP)
+        } finally {
+            especificacion.clearPassword()
+        }
     }
 
     fun verificarContrasena(

@@ -1,3 +1,4 @@
+
 package com.iyrh.bytebase
 
 import android.os.Bundle
@@ -15,8 +16,8 @@ import com.iyrh.bytebase.data.repository.UsuarioRepository
 import com.iyrh.bytebase.data.repository.RecursoRepository
 import com.iyrh.bytebase.ui.theme.ByteBaseTheme
 import com.iyrh.bytebase.ui.PantallaPublicar
-import kotlinx.coroutines.flow.first
 import com.iyrh.bytebase.ui.theme.rememberTemaOscuroPorLuz
+import kotlinx.coroutines.flow.first
 
 // Permite guardar y recuperar el usuario al girar el dispositivo.
 private val usuarioSaver = mapSaver<Usuario?>(
@@ -71,16 +72,18 @@ class MainActivity : ComponentActivity() {
                     AppDatabase.obtenerBaseDatos(context)
                 }
 
-                // Crear los repositorios
+                // Crear el repositorio de usuarios
                 val usuarioRepository = remember {
                     UsuarioRepository(baseDatos.usuarioDao())
                 }
 
+                // Crear el repositorio de recursos
                 val recursoRepository = remember {
                     RecursoRepository(
                         recursoDao = baseDatos.recursoDao(),
                         materiaDao = baseDatos.materiaDao(),
-                        categoriaDao = baseDatos.categoriaDao()
+                        categoriaDao = baseDatos.categoriaDao(),
+                        context = context.applicationContext
                     )
                 }
 
@@ -177,15 +180,35 @@ class MainActivity : ComponentActivity() {
                         }
                     )
 
-                    "recursos" -> PantallaRecursos(
-                        repositorio = recursoRepository,
-                        volverInicio = {
-                            pantalla = "inicio"
+                    "recursos" -> {
+                        val usuario = usuarioActual
+
+                        if (usuario != null) {
+                            PantallaRecursos(
+                                repositorio = recursoRepository,
+                                usuarioId = usuario.id,
+                                volverInicio = {
+                                    pantalla = "inicio"
+                                }
+                            )
+                        } else {
+                            PantallaLogin(
+                                repositorio = usuarioRepository,
+                                irRegistro = {
+                                    pantalla = "registro"
+                                },
+                                entrar = { usuarioIngresado ->
+                                    usuarioActual = usuarioIngresado
+                                    pantalla = "inicio"
+                                }
+                            )
                         }
-                    )
+                    }
 
                     "publicar" -> {
-                        usuarioActual?.let { usuario ->
+                        val usuario = usuarioActual
+
+                        if (usuario != null) {
                             PantallaPublicar(
                                 repositorio = recursoRepository,
                                 usuarioId = usuario.id,
@@ -193,11 +216,15 @@ class MainActivity : ComponentActivity() {
                                     pantalla = "inicio"
                                 }
                             )
+                        } else {
+                            pantalla = "login"
                         }
                     }
 
                     "perfil" -> {
-                        usuarioActual?.let { usuario ->
+                        val usuario = usuarioActual
+
+                        if (usuario != null) {
                             PantallaPerfil(
                                 usuario = usuario,
                                 repositorio = recursoRepository,
@@ -213,6 +240,8 @@ class MainActivity : ComponentActivity() {
                                     pantalla = "login"
                                 }
                             )
+                        } else {
+                            pantalla = "login"
                         }
                     }
                 }
